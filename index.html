@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHADOW KEY SYSTEM</title>
+<style>
+:root{color-scheme:dark;--bg:#08060d;--panel:#15101f;--purple:#9b5cff;--muted:#aaa0b8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#281044 0,#100b18 38%,#07060a 78%);font-family:Arial,sans-serif;color:#fff;display:grid;place-items:center;padding:22px}
+.card{width:min(100%,390px);background:rgba(21,16,31,.96);border:1px solid #63369a;border-radius:24px;padding:26px 22px;box-shadow:0 18px 60px #0009,0 0 28px #8a38ff22;text-align:center}
+.logo{width:58px;height:58px;border-radius:18px;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(145deg,#b36aff,#5520a0);font-size:28px;font-weight:900;box-shadow:0 0 24px #9b5cff66}
+h1{font-size:22px;letter-spacing:2px;margin:8px 0 6px}p{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 22px}
+button{width:100%;border:0;border-radius:13px;padding:14px 16px;background:linear-gradient(100deg,#7134bd,#a34fff);color:white;font-weight:800;font-size:14px;letter-spacing:.7px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.captcha{display:flex;justify-content:center;margin:18px 0 16px;min-height:66px}
+.status{font-size:12px;color:#cbb8e8;min-height:18px;margin:12px 0}
+.keybox{display:none;margin-top:18px;text-align:left}.key{padding:13px;border:1px solid #59377a;border-radius:11px;background:#0b0910;word-break:break-all;font-family:monospace;font-size:13px;color:#d9baff;margin:9px 0 12px}
+.small{font-size:11px;color:#887e94;margin-top:15px}
+</style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<main class="card">
+  <div class="logo">S</div>
+  <h1>SHADOW KEY</h1>
+  <p>Verifikasi CAPTCHA untuk mendapatkan access key.</p>
+  <div class="captcha">
+    <div class="cf-turnstile" data-sitekey="YOUR_TURNSTILE_SITE_KEY" data-theme="dark" data-callback="captchaPassed" data-expired-callback="captchaExpired"></div>
+  </div>
+  <button id="get" disabled onclick="getKey()">GET KEY</button>
+  <div class="status" id="status">Selesaikan CAPTCHA terlebih dahulu.</div>
+  <section class="keybox" id="keybox">
+    <div style="font-size:12px;color:#aaa0b8">KEY KAMU</div>
+    <div class="key" id="key"></div>
+    <button onclick="copyKey()">COPY KEY</button>
+  </section>
+  <div class="small">SHADOW KEY SYSTEM · CAPTCHA protected</div>
+</main>
+<script>
+const API_URL = "https://YOUR-WORKER.workers.dev";
+let captchaToken = "";
+function captchaPassed(token){
+  captchaToken = token;
+  document.getElementById("get").disabled = false;
+  document.getElementById("status").textContent = "CAPTCHA berhasil. Tekan GET KEY.";
+}
+function captchaExpired(){
+  captchaToken = "";
+  document.getElementById("get").disabled = true;
+  document.getElementById("status").textContent = "CAPTCHA kedaluwarsa. Silakan verifikasi ulang.";
+}
+async function getKey(){
+  if(!captchaToken) return;
+  const btn=document.getElementById("get"), status=document.getElementById("status");
+  btn.disabled=true; status.textContent="Memverifikasi...";
+  try{
+    const res=await fetch(API_URL+"/api/key",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:captchaToken})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||"Verifikasi gagal");
+    document.getElementById("key").textContent=data.key;
+    document.getElementById("keybox").style.display="block";
+    status.textContent="Berhasil! Key berlaku selama "+data.expiresInHours+" jam.";
+    captchaToken="";
+    if(window.turnstile) turnstile.reset();
+  }catch(e){
+    status.textContent=e.message||"Terjadi kesalahan.";
+    btn.disabled=false;
+  }
+}
+async function copyKey(){
+  const value=document.getElementById("key").textContent;
+  try{await navigator.clipboard.writeText(value);document.getElementById("status").textContent="KEY berhasil disalin."}
+  catch(e){document.getElementById("status").textContent="Salin key secara manual."}
+}
+</script>
+</body>
+</html>
